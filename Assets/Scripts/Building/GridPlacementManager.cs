@@ -28,6 +28,7 @@ public class GridPlacementManager : MonoBehaviour
     private ConveyorDirection previewDirection;
     private Quaternion previewBaseRotation;
 
+    private CurrencyManager currencyManager = CurrencyManager.Instance;
 
     private void Update()
     {
@@ -43,7 +44,7 @@ public class GridPlacementManager : MonoBehaviour
             if (isMoving)
                 CancelMove();
 
-            buildMode = !buildMode;
+            SetBuildMode(!buildMode);
             Debug.Log("Build Mode: " + buildMode);
         }
 
@@ -79,9 +80,14 @@ public class GridPlacementManager : MonoBehaviour
             return;
         }
 
-        // Moving an existing facility
         if (isMoving)
         {
+            if (Keyboard.current.sKey.wasPressedThisFrame)
+            {
+                SellSelectedFacility();
+                return;
+            }
+
             UpdatePreview();
 
             if (Mouse.current.leftButton.wasPressedThisFrame)
@@ -139,6 +145,12 @@ public class GridPlacementManager : MonoBehaviour
 
             if (facility == null)
                 continue;
+
+            if (!facility.CanRelocate)
+            {
+                Debug.Log("Cannot move or sell a facility containing plates!");
+                return;
+            }
 
             // Check that the facility has a visual
             SpriteRenderer source =
@@ -227,11 +239,9 @@ public class GridPlacementManager : MonoBehaviour
         previewObject.transform.localScale = source.transform.lossyScale;
     }
 
-
-
     private void ConfirmConstruction()
     {
-        if (selectedPrefab == null)
+        if (selectedPrefab == null || previewObject == null)
             return;
 
         if (!occupancy.CanPlace(selectedPrefab, previewCell))
@@ -240,28 +250,34 @@ public class GridPlacementManager : MonoBehaviour
             return;
         }
 
-        PlaceableFacility newFacility =
-            Instantiate(
-                selectedPrefab,
-                previewObject.transform.position,
-                Quaternion.identity
-            );
+        int cost = selectedPrefab.BuildCost;
+
+        // Check funds before constructing.
+        if (!CurrencyManager.Instance.TrySpendMoney(cost))
+        {
+            Debug.Log($"Not enough money! Need ${cost}");
+            return;
+        }
+
+        PlaceableFacility newFacility = Instantiate(
+            selectedPrefab,
+            previewObject.transform.position,
+            Quaternion.identity
+        );
 
         Conveyor conveyor = newFacility.GetComponent<Conveyor>();
 
         if (conveyor != null)
-        {
             conveyor.SetDirection(previewDirection);
-        }
 
         occupancy.Register(newFacility, previewCell);
-        if (newFacility.TryGetComponent<Conveyor>(out _))
+
+        if (conveyor != null)
             conveyorSystem.RebuildLines();
 
-        Debug.Log($"Constructed {newFacility.name}");
-
-        // Keep construction mode active for repeated placement.
+        Debug.Log($"Constructed {newFacility.name} for ${cost}");
     }
+
     private void UpdatePreview()
     {
         PlaceableFacility facility =
@@ -312,6 +328,9 @@ public class GridPlacementManager : MonoBehaviour
         if (conveyor != null)
             conveyor.SetDirection(previewDirection);
 
+        // Build mode pauses physics, so sync colliders before the next click.
+        Physics2D.SyncTransforms();
+
         occupancy.Register(facilityToMove, previewCell);
 
         if (conveyor != null)
@@ -351,6 +370,12 @@ public class GridPlacementManager : MonoBehaviour
         isMoving = false;
     }
 
+    private void SetBuildMode(bool enabled)
+    {
+        buildMode = enabled;
+        Time.timeScale = enabled ? 0f : 1f;
+    }
+
     private void RotatePreview()
     {
         PlaceableFacility facility =
@@ -370,6 +395,10 @@ public class GridPlacementManager : MonoBehaviour
 
         UpdatePreviewRotation();
     }
+    private void OnDisable()
+    {
+        Time.timeScale = 1f;
+    }
 
     private void UpdatePreviewRotation()
     {
@@ -388,5 +417,53 @@ public class GridPlacementManager : MonoBehaviour
         previewObject.transform.rotation =
             Quaternion.Euler(0f, 0f, angle);
     }
+
+    private void SellSelectedFacility()
+    {
+        if (!isMoving || facilityToMove == null)
+            return;
+
+        if (!facilityToMove.CanRelocate)
+        {
+            Debug.Log("Cannot sell a facility containing plates!");
+            return;
+        }
+
+        PlaceableFacility facility = facilityToMove;
+
+        // Prevent selling conveyors that contain plates.
+        Conveyor conveyor = facility.GetComponent<Conveyor>();
+
+        if (conveyor != null &&
+            conveyor.Line != null &&
+            conveyor.Line.Items.Count > 0)
+        {
+            Debug.Log("Cannot sell conveyor while its line contains plates!");
+            return;
+        }
+
+        // TODO: Prevent selling occupied sinks as well.
+
+        int refund = facility.BuildCost;
+
+        // Remove facility from the grid.
+        occupancy.Unregister(facility);
+
+        // Clear the selection and placement preview.
+        FinishMove();
+
+        // Destroy the actual facility.
+        Destroy(facility.gameObject);
+
+        // Refund 100% of its cost.
+        CurrencyManager.Instance.AddMoney(refund);
+
+        // Update conveyor connections.
+        if (conveyor != null)
+            conveyorSystem.RebuildLines();
+
+        Debug.Log($"Sold {facility.name} for ${refund}");
+    }
+
 
 }

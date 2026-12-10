@@ -7,11 +7,15 @@ public class ConveyorSystem : MonoBehaviour
     [SerializeField] private GridOccupancy occupancy;
 
     private readonly List<ConveyorLine> lines = new();
+    private bool linesBuilt;
 
     public IReadOnlyList<ConveyorLine> Lines => lines;
 
     public void RebuildLines()
     {
+        linesBuilt = true;
+        var previousLines = new List<ConveyorLine>(lines);
+
         // Clear previous line assignments.
         foreach (ConveyorLine line in lines)
         {
@@ -33,17 +37,23 @@ public class ConveyorSystem : MonoBehaviour
         Dictionary<Conveyor, int> incoming = new();
 
         foreach (Conveyor belt in belts)
-            incoming[belt] = 0;
+        {
+            if (occupancy.GetFacilityAt(belt.GridPosition) == belt.GetComponent<PlaceableFacility>())
+                incoming[belt] = 0;
+        }
 
         foreach (Conveyor belt in belts)
         {
+            if (!incoming.ContainsKey(belt))
+                continue;
+
             Conveyor next = GetNextBelt(belt);
 
             if (next != null)
                 incoming[next]++;
         }
 
-        foreach (Conveyor belt in belts)
+        foreach (Conveyor belt in incoming.Keys)
         {
             if (visited.Contains(belt))
                 continue;
@@ -56,11 +66,27 @@ public class ConveyorSystem : MonoBehaviour
         }
 
         // Handle isolated tiles and remaining paths.
-        foreach (Conveyor belt in belts)
+        foreach (Conveyor belt in incoming.Keys)
         {
             if (!visited.Contains(belt))
                 BuildLine(belt, visited, incoming);
         }
+
+        // Keep plates on their current belt when a layout edit rebuilds the lines.
+        foreach (ConveyorLine previousLine in previousLines)
+        {
+            foreach (ConveyorItem plate in previousLine.Items)
+            {
+                int beltIndex = Mathf.Max(0, Mathf.FloorToInt(plate.Distance));
+                Conveyor belt = previousLine.Belts[beltIndex];
+                ConveyorLine newLine = belt.Line;
+                float distance = newLine.GetDistanceAt(belt) + plate.Distance - beltIndex;
+                plate.Distance = Mathf.Clamp(distance, 0f, newLine.EndDistance);
+                newLine.Items.Add(plate);
+                plate.Item.transform.position = newLine.GetWorldPosition(plate.Distance);
+            }
+        }
+
         Debug.Log($"Built {lines.Count} conveyor lines.");
 
         for (int i = 0; i < lines.Count; i++)
@@ -132,9 +158,68 @@ public class ConveyorSystem : MonoBehaviour
     }
     private void Update()
     {
+        if (!linesBuilt)
+            RebuildLines();
+
+        if (Time.deltaTime <= 0f)
+            return;
+
         foreach (ConveyorLine line in lines)
         {
             line.Update(Time.deltaTime);
+            TryUnloadToDestination(line);
         }
+
+        foreach (ConveyorLine line in lines)
+            TryLoadFromSource(line);
+    }
+
+    private void TryUnloadToDestination(ConveyorLine line)
+    {
+        if (line.Items.Count == 0)
+            return;
+
+        // Update sorts the items from front to back before advancing them.
+        ConveyorItem front = line.Items[0];
+        Conveyor lastBelt = line.Belts[line.Belts.Count - 1];
+        if (front.Distance < line.EndDistance)
+            return;
+
+        PlaceableFacility destination = occupancy.GetFacilityAt(lastBelt.GetOutputCell());
+        if (destination == null)
+            return;
+
+        bool accepted = lastBelt.IsDirtyPlate(front.Item) &&
+            destination.TryGetComponent(out Sink sink) &&
+            sink.TryAcceptDirtyPlate();
+
+        if (!accepted && lastBelt.IsCleanPlate(front.Item) &&
+            destination.TryGetComponent(out SellingStation sellingStation))
+            accepted = sellingStation.TrySellCleanPlate();
+
+        if (!accepted)
+            return;
+
+        line.Items.RemoveAt(0);
+        Destroy(front.Item.gameObject);
+    }
+
+    private void TryLoadFromSource(ConveyorLine line)
+    {
+        Conveyor firstBelt = line.Belts[0];
+        Vector3Int inputCell = firstBelt.GridPosition * 2 - firstBelt.GetOutputCell();
+        PlaceableFacility source = occupancy.GetFacilityAt(inputCell);
+        if (source != null && source.TryGetComponent(out Sink sink))
+        {
+            if (sink.getState() == SinkState.Ready && firstBelt.TryLoadPlate(PlateType.Clean))
+                sink.ReleaseCleanPlate();
+
+            return;
+        }
+
+        PlateManager pile = PlateManager.Instance;
+        if (occupancy.IsPileAt(inputCell) && pile != null &&
+            pile.PlatesRemaining > 0 && firstBelt.TryLoadPlate(PlateType.Dirty))
+            pile.TryTakePlate();
     }
 }

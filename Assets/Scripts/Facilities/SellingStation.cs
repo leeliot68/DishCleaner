@@ -10,7 +10,7 @@ public class SellingStation : MonoBehaviour, IInteractable
         PlayerInventory inventory =
             player.GetComponent<PlayerInventory>();
 
-        if (inventory == null)
+        if (inventory == null || CurrencyManager.Instance == null)
             return;
 
         if (!inventory.TryRemovePlate(PlateType.Clean))
@@ -19,8 +19,17 @@ public class SellingStation : MonoBehaviour, IInteractable
             return;
         }
 
-        CurrencyManager.Instance.AddMoney(plateSellValue);
+        TrySellCleanPlate();
+    }
 
+    public bool TrySellCleanPlate()
+    {
+        CurrencyManager currency = CurrencyManager.Instance;
+        if (currency == null)
+            return false;
+
+        currency.AddMoney(plateSellValue);
         Debug.Log("Sold a clean plate!");
+        return true;
     }
 }

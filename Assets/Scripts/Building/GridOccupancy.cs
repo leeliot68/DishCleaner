@@ -8,12 +8,28 @@ public class GridOccupancy : MonoBehaviour
     [SerializeField] private Grid grid;
     [SerializeField] private Tilemap groundTilemap;
     [SerializeField] private Tilemap collideTilemap;
+    [SerializeField] private BoxCollider2D platePileCollider;
+
+    private readonly HashSet<Vector3Int> pileCells = new();
 
     private Dictionary<Vector3Int, PlaceableFacility> occupiedCells =
         new Dictionary<Vector3Int, PlaceableFacility>();
 
     private void Start()
     {
+        if (platePileCollider != null)
+        {
+            Bounds bounds = platePileCollider.bounds;
+            // Exclude cells that only touch the top or right edge.
+            Vector3Int min = grid.WorldToCell(bounds.min);
+            Vector3Int max = grid.WorldToCell(bounds.max - new Vector3(0.0001f, 0.0001f, 0f));
+            for (int x = min.x; x <= max.x; x++)
+            {
+                for (int y = min.y; y <= max.y; y++)
+                    pileCells.Add(new Vector3Int(x, y, min.z));
+            }
+        }
+
         // Register facilities already present in the scene.
         PlaceableFacility[] facilities =
             FindObjectsByType<PlaceableFacility>(FindObjectsSortMode.None);
@@ -44,7 +60,7 @@ public class GridOccupancy : MonoBehaviour
                     return false;
 
                 // Cannot overlap wall tiles.
-                if (collideTilemap.HasTile(cell))
+                if (collideTilemap.HasTile(cell) || IsPileAt(cell))
                     return false;
 
                 // Cannot overlap other facilities.
@@ -56,6 +72,8 @@ public class GridOccupancy : MonoBehaviour
 
         return true;
     }
+
+    public bool IsPileAt(Vector3Int cell) => pileCells.Contains(cell);
 
     public void Register(
         PlaceableFacility facility,

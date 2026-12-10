@@ -8,6 +8,22 @@ public class Sink : MonoBehaviour, IInteractable
 
     private SinkState state = SinkState.Empty;
 
+    public bool TryAcceptDirtyPlate()
+    {
+        if (state != SinkState.Empty)
+            return false;
+
+        state = SinkState.Washing;
+        StartCoroutine(WashPlate());
+        return true;
+    }
+
+    public void ReleaseCleanPlate()
+    {
+        if (state == SinkState.Ready)
+            state = SinkState.Empty;
+    }
+
     public void Interact(PlayerInteractor player)
     {
         PlayerInventory inventory =
@@ -21,7 +37,7 @@ public class Sink : MonoBehaviour, IInteractable
             inventory.HeldPlate == PlateType.None)
         {
             if (inventory.TryPickup(PlateType.Clean))
-                state = SinkState.Empty;
+                ReleaseCleanPlate();
 
             return;
         }
@@ -36,10 +52,7 @@ public class Sink : MonoBehaviour, IInteractable
             }
 
             if (inventory.TryRemovePlate(PlateType.Dirty))
-            {
-                state = SinkState.Washing;
-                StartCoroutine(WashPlate());
-            }
+                TryAcceptDirtyPlate();
 
             return;
         }

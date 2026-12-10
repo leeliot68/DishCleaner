@@ -88,6 +88,22 @@ public class Conveyor : MonoBehaviour, IInteractable
     {
         PlateType plateType = inventory.HeldPlate;
 
+        if (TryLoadPlate(plateType))
+            inventory.TryRemovePlate(plateType);
+    }
+
+    public bool IsDirtyPlate(Item item)
+    {
+        return item != null && dirtyPlateData != null && item.Data == dirtyPlateData;
+    }
+
+    public bool IsCleanPlate(Item item)
+    {
+        return item != null && cleanPlateData != null && item.Data == cleanPlateData;
+    }
+
+    public bool TryLoadPlate(PlateType plateType)
+    {
         ItemData data = plateType switch
         {
             PlateType.Dirty => dirtyPlateData,
@@ -95,8 +111,8 @@ public class Conveyor : MonoBehaviour, IInteractable
             _ => null
         };
 
-        if (data == null || itemPrefab == null)
-            return;
+        if (data == null || itemPrefab == null || Line == null || !Line.CanAddItemAt(this))
+            return false;
 
         Item item = Instantiate(
             itemPrefab,
@@ -107,13 +123,10 @@ public class Conveyor : MonoBehaviour, IInteractable
         item.Initialize(data);
 
         if (Line.TryAddItem(item, this))
-        {
-            inventory.TryRemovePlate(plateType);
-        }
-        else
-        {
-            Destroy(item.gameObject);
-        }
+            return true;
+
+        Destroy(item.gameObject);
+        return false;
     }
 
     private void TakePlate(PlayerInventory inventory)

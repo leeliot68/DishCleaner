@@ -130,6 +130,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlaceableFacility
   footprint: {x: 1, y: 1}
+  buildCost: 10
 --- !u!1 &8524996246143610618
 GameObject:
   m_ObjectHideFlags: 0
