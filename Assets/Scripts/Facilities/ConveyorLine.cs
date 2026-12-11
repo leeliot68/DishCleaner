@@ -30,9 +30,17 @@ public class ConveyorLine
 
     public bool TryAddItem(Item item, Conveyor conveyor)
     {
-        if (item == null || conveyor == null)
+        if (item == null || !CanAddItemAt(conveyor))
             return false;
 
+        float distance = Belts.IndexOf(conveyor);
+        Items.Add(new ConveyorItem(item, distance));
+        item.transform.position = GetWorldPosition(distance);
+        return true;
+    }
+
+    public bool CanAddItemAt(Conveyor conveyor)
+    {
         if (Items.Count >= Capacity)
             return false;
 
@@ -49,11 +57,6 @@ public class ConveyorLine
                 < ItemSpacing)
                 return false;
         }
-
-        Items.Add(new ConveyorItem(item, distance));
-
-        item.transform.position =
-            GetWorldPosition(distance);
 
         return true;
     }

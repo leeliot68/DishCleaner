@@ -5,7 +5,7 @@ public class CurrencyManager : MonoBehaviour
 {
     public static CurrencyManager Instance { get; private set; }
 
-    [SerializeField] private int startingMoney = 0;
+    [SerializeField] private int startingMoney = 500;
 
     public int Money { get; private set; }
 
@@ -21,6 +21,11 @@ public class CurrencyManager : MonoBehaviour
         Money = startingMoney;
     }
 
+    public bool CanAfford(int amount)
+    {
+        return amount >= 0 && Money >= amount;
+    }
+
     public void AddMoney(int amount)
     {
         if (amount <= 0)
@@ -32,10 +37,16 @@ public class CurrencyManager : MonoBehaviour
 
     public bool TrySpendMoney(int amount)
     {
-        if (amount < 0 || Money < amount)
+        if (!CanAfford(amount))
             return false;
 
         Money -= amount;
+        Debug.Log($"Spent ${amount}. Total: ${Money}");
         return true;
+    }
+
+    public void SetMoney(int amount)
+    {
+        Money = Mathf.Max(0, amount);
     }
 }

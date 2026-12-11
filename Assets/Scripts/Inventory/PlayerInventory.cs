@@ -7,6 +7,11 @@ public class PlayerInventory : MonoBehaviour
 
     public PlateType HeldPlate => heldPlate;
 
+    public void RestoreHeldPlate(PlateType plate)
+    {
+        heldPlate = plate;
+    }
+
     public bool TryPickup(PlateType plate)
     {
         if (heldPlate != PlateType.None || plate == PlateType.None)

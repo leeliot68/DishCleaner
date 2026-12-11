@@ -52,6 +52,7 @@ public class Conveyor : MonoBehaviour, IInteractable
     {
         direction = newDirection;
         UpdateVisual();
+        UpdateVisual();
     }
     public static ConveyorDirection GetNextDirection(
     ConveyorDirection current)
@@ -88,32 +89,62 @@ public class Conveyor : MonoBehaviour, IInteractable
     {
         PlateType plateType = inventory.HeldPlate;
 
-        ItemData data = plateType switch
+        if (TryLoadPlate(plateType))
+            inventory.TryRemovePlate(plateType);
+    }
+
+    public bool IsDirtyPlate(Item item)
+    {
+        return item != null && dirtyPlateData != null && item.Data == dirtyPlateData;
+    }
+
+    public bool IsCleanPlate(Item item)
+    {
+        return item != null && cleanPlateData != null && item.Data == cleanPlateData;
+    }
+
+    private ItemData GetPlateData(PlateType plateType)
+    {
+        return plateType switch
         {
             PlateType.Dirty => dirtyPlateData,
             PlateType.Clean => cleanPlateData,
             _ => null
         };
 
-        if (data == null || itemPrefab == null)
-            return;
+    }
 
-        Item item = Instantiate(
-            itemPrefab,
-            transform.position,
-            Quaternion.identity
-        );
+    public bool CanCreatePlate(PlateType plateType)
+    {
+        return itemPrefab != null && GetPlateData(plateType) != null;
+    }
 
-        item.Initialize(data);
+    public bool TryLoadPlate(PlateType plateType)
+    {
+        if (!CanCreatePlate(plateType) || Line == null || !Line.CanAddItemAt(this))
+            return false;
+
+        Item item = CreatePlate(plateType, transform.position);
 
         if (Line.TryAddItem(item, this))
-        {
-            inventory.TryRemovePlate(plateType);
-        }
-        else
-        {
-            Destroy(item.gameObject);
-        }
+            return true;
+
+        Destroy(item.gameObject);
+        return false;
+    }
+
+    public void RestorePlate(PlateType plateType, float beltOffset)
+    {
+        float distance = Line.GetDistanceAt(this) + beltOffset;
+        Item item = CreatePlate(plateType, Line.GetWorldPosition(distance));
+        Line.Items.Add(new ConveyorItem(item, distance));
+    }
+
+    private Item CreatePlate(PlateType plateType, Vector3 position)
+    {
+        Item item = Instantiate(itemPrefab, position, Quaternion.identity);
+        item.Initialize(GetPlateData(plateType));
+        return item;
     }
 
     private void TakePlate(PlayerInventory inventory)
