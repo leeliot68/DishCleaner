@@ -15,6 +15,13 @@ public class GridOccupancy : MonoBehaviour
     private Dictionary<Vector3Int, PlaceableFacility> occupiedCells =
         new Dictionary<Vector3Int, PlaceableFacility>();
 
+    public bool IsInitialized { get; private set; }
+
+    public HashSet<PlaceableFacility> GetRegisteredFacilities()
+    {
+        return new HashSet<PlaceableFacility>(occupiedCells.Values);
+    }
+
     private void Start()
     {
         if (platePileCollider != null)
@@ -41,6 +48,7 @@ public class GridOccupancy : MonoBehaviour
             facility.SetGridPosition(cell);
             Register(facility, cell);
         }
+        IsInitialized = true;
     }
 
     public bool CanPlace(
@@ -56,11 +64,7 @@ public class GridOccupancy : MonoBehaviour
                 Vector3Int cell = origin + new Vector3Int(x, y, 0);
 
                 // Must be on the factory floor.
-                if (!groundTilemap.HasTile(cell))
-                    return false;
-
-                // Cannot overlap wall tiles.
-                if (collideTilemap.HasTile(cell) || IsPileAt(cell))
+                if (!IsBuildableCell(cell))
                     return false;
 
                 // Cannot overlap other facilities.
@@ -74,6 +78,12 @@ public class GridOccupancy : MonoBehaviour
     }
 
     public bool IsPileAt(Vector3Int cell) => pileCells.Contains(cell);
+
+    public bool IsBuildableCell(Vector3Int cell)
+    {
+        return groundTilemap.HasTile(cell) &&
+            !collideTilemap.HasTile(cell) && !IsPileAt(cell);
+    }
 
     public void Register(
         PlaceableFacility facility,

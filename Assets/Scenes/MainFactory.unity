@@ -14378,6 +14378,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2073153506}
   - component: {fileID: 2073153505}
+  - component: {fileID: 999000001}
   m_Layer: 0
   m_Name: GridPlacementManager
   m_TagString: Untagged
@@ -14408,6 +14409,22 @@ MonoBehaviour:
   sinkPrefab: {fileID: 2002575307142257353, guid: b018787dd14038f4f8575a614f85cb74, type: 3}
   sellingStationPrefab: {fileID: 2617271991498029178, guid: a9c92b24306c7264aaf6a6eaacb54f0f, type: 3}
   conveyorPrefab: {fileID: 5320620187587894006, guid: cb326e3954144f94ca376d4a662f282b, type: 3}
+--- !u!114 &999000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2073153504}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 573a13456df386843b5bec662287d23e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SaveManager
+  playerInventory: {fileID: 1658392099}
+  occupancy: {fileID: 841933522}
+  placement: {fileID: 2073153505}
+  conveyorSystem: {fileID: 377603624}
 --- !u!4 &2073153506
 Transform:
   m_ObjectHideFlags: 0

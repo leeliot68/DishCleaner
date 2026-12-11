@@ -30,6 +30,27 @@ public class GridPlacementManager : MonoBehaviour
 
     private CurrencyManager currencyManager = CurrencyManager.Instance;
 
+    public PlaceableFacility GetFacilityPrefab(FacilityKind kind)
+    {
+        return kind switch
+        {
+            FacilityKind.Sink => sinkPrefab,
+            FacilityKind.SellingStation => sellingStationPrefab,
+            FacilityKind.Conveyor => conveyorPrefab,
+            _ => null
+        };
+    }
+
+    public void CancelPlacement()
+    {
+        if (isConstructing)
+            CancelConstruction();
+        if (isMoving)
+            CancelMove();
+        if (buildMode)
+            SetBuildMode(false);
+    }
+
     private void Update()
     {
         if (Keyboard.current == null || Mouse.current == null)
@@ -288,8 +309,18 @@ public class GridPlacementManager : MonoBehaviour
 
         previewCell = GetMouseCell();
 
-        Vector3 center = grid.GetCellCenterWorld(previewCell);
+        previewObject.transform.position = GetFacilityPosition(facility, previewCell);
 
+        bool valid = occupancy.CanPlace(facility, previewCell);
+
+        previewRenderer.color = valid
+            ? new Color(0f, 1f, 0f, 0.5f)
+            : new Color(1f, 0f, 0f, 0.5f);
+    }
+
+    public Vector3 GetFacilityPosition(PlaceableFacility facility, Vector3Int cell)
+    {
+        Vector3 center = grid.GetCellCenterWorld(cell);
         Vector2Int size = facility.Footprint;
 
         Vector3 offset = new Vector3(
@@ -298,13 +329,7 @@ public class GridPlacementManager : MonoBehaviour
             0f
         );
 
-        previewObject.transform.position = center + offset;
-
-        bool valid = occupancy.CanPlace(facility, previewCell);
-
-        previewRenderer.color = valid
-            ? new Color(0f, 1f, 0f, 0.5f)
-            : new Color(1f, 0f, 0f, 0.5f);
+        return center + offset;
     }
 
 

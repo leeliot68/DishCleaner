@@ -52,6 +52,7 @@ public class Conveyor : MonoBehaviour, IInteractable
     {
         direction = newDirection;
         UpdateVisual();
+        UpdateVisual();
     }
     public static ConveyorDirection GetNextDirection(
     ConveyorDirection current)
@@ -102,31 +103,48 @@ public class Conveyor : MonoBehaviour, IInteractable
         return item != null && cleanPlateData != null && item.Data == cleanPlateData;
     }
 
-    public bool TryLoadPlate(PlateType plateType)
+    private ItemData GetPlateData(PlateType plateType)
     {
-        ItemData data = plateType switch
+        return plateType switch
         {
             PlateType.Dirty => dirtyPlateData,
             PlateType.Clean => cleanPlateData,
             _ => null
         };
 
-        if (data == null || itemPrefab == null || Line == null || !Line.CanAddItemAt(this))
+    }
+
+    public bool CanCreatePlate(PlateType plateType)
+    {
+        return itemPrefab != null && GetPlateData(plateType) != null;
+    }
+
+    public bool TryLoadPlate(PlateType plateType)
+    {
+        if (!CanCreatePlate(plateType) || Line == null || !Line.CanAddItemAt(this))
             return false;
 
-        Item item = Instantiate(
-            itemPrefab,
-            transform.position,
-            Quaternion.identity
-        );
-
-        item.Initialize(data);
+        Item item = CreatePlate(plateType, transform.position);
 
         if (Line.TryAddItem(item, this))
             return true;
 
         Destroy(item.gameObject);
         return false;
+    }
+
+    public void RestorePlate(PlateType plateType, float beltOffset)
+    {
+        float distance = Line.GetDistanceAt(this) + beltOffset;
+        Item item = CreatePlate(plateType, Line.GetWorldPosition(distance));
+        Line.Items.Add(new ConveyorItem(item, distance));
+    }
+
+    private Item CreatePlate(PlateType plateType, Vector3 position)
+    {
+        Item item = Instantiate(itemPrefab, position, Quaternion.identity);
+        item.Initialize(GetPlateData(plateType));
+        return item;
     }
 
     private void TakePlate(PlayerInventory inventory)

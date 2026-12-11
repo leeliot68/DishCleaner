@@ -7,14 +7,18 @@ public class Sink : MonoBehaviour, IInteractable
     [SerializeField] private float washDuration = 2f;
 
     private SinkState state = SinkState.Empty;
+    private Coroutine wash;
+    private float washEndTime;
+
+    public float WashTimeRemaining =>
+        state == SinkState.Washing ? Mathf.Max(0f, washEndTime - Time.time) : 0f;
 
     public bool TryAcceptDirtyPlate()
     {
         if (state != SinkState.Empty)
             return false;
 
-        state = SinkState.Washing;
-        StartCoroutine(WashPlate());
+        StartWash(washDuration);
         return true;
     }
 
@@ -70,13 +74,32 @@ public class Sink : MonoBehaviour, IInteractable
     }
 
 
-    private IEnumerator WashPlate()
+    public void RestoreState(SinkState savedState, float remaining)
+    {
+        if (wash != null)
+            StopCoroutine(wash);
+
+        wash = null;
+        state = savedState;
+        if (state == SinkState.Washing)
+            StartWash(remaining);
+    }
+
+    private void StartWash(float duration)
+    {
+        state = SinkState.Washing;
+        washEndTime = Time.time + duration;
+        wash = StartCoroutine(WashPlate(duration));
+    }
+
+    private IEnumerator WashPlate(float duration)
     {
         Debug.Log("Washing started...");
 
-        yield return new WaitForSeconds(washDuration);
+        yield return new WaitForSeconds(duration);
 
         state = SinkState.Ready;
+        wash = null;
 
         Debug.Log("Washing complete! Plate ready for collection.");
     }

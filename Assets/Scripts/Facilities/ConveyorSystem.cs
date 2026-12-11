@@ -1,5 +1,6 @@
 ﻿
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class ConveyorSystem : MonoBehaviour
@@ -10,6 +11,17 @@ public class ConveyorSystem : MonoBehaviour
     private bool linesBuilt;
 
     public IReadOnlyList<ConveyorLine> Lines => lines;
+
+    public void ClearItems()
+    {
+        foreach (ConveyorLine line in lines)
+        {
+            foreach (ConveyorItem plate in line.Items)
+                Destroy(plate.Item.gameObject);
+
+            line.Items.Clear();
+        }
+    }
 
     public void RebuildLines()
     {
@@ -33,27 +45,25 @@ public class ConveyorSystem : MonoBehaviour
 
         HashSet<Conveyor> visited = new();
 
+        Conveyor[] registeredBelts = belts
+            .Where(belt => occupancy.GetFacilityAt(belt.GridPosition) == belt.GetComponent<PlaceableFacility>())
+            .ToArray();
+
         // Count incoming connections to find path starts.
         Dictionary<Conveyor, int> incoming = new();
 
-        foreach (Conveyor belt in belts)
-        {
-            if (occupancy.GetFacilityAt(belt.GridPosition) == belt.GetComponent<PlaceableFacility>())
-                incoming[belt] = 0;
-        }
+        foreach (Conveyor belt in registeredBelts)
+            incoming[belt] = 0;
 
-        foreach (Conveyor belt in belts)
+        foreach (Conveyor belt in registeredBelts)
         {
-            if (!incoming.ContainsKey(belt))
-                continue;
-
             Conveyor next = GetNextBelt(belt);
 
             if (next != null)
                 incoming[next]++;
         }
 
-        foreach (Conveyor belt in incoming.Keys)
+        foreach (Conveyor belt in registeredBelts)
         {
             if (visited.Contains(belt))
                 continue;
@@ -65,8 +75,12 @@ public class ConveyorSystem : MonoBehaviour
             BuildLine(belt, visited, incoming);
         }
 
-        // Handle isolated tiles and remaining paths.
-        foreach (Conveyor belt in incoming.Keys)
+        // Start closed loops at a stable cell so saved distances restore consistently.
+        foreach (Conveyor belt in registeredBelts
+            .Where(belt => !visited.Contains(belt))
+            .OrderBy(belt => belt.GridPosition.x)
+            .ThenBy(belt => belt.GridPosition.y)
+            .ThenBy(belt => belt.GridPosition.z))
         {
             if (!visited.Contains(belt))
                 BuildLine(belt, visited, incoming);
